@@ -39,7 +39,7 @@ const YELP_API_KEY = process.env.YELP_API_KEY;
 const PORT = process.env.PORT || 8787;
 const YELP_BASE_URL = "https://api.yelp.com/v3";
 const YELP_MAX_RADIUS = 40000; // Yelp API maximum radius in meters
-const MCP_PROTOCOL_VERSION = "2025-03-26"; // Latest MCP protocol version
+const MCP_PROTOCOL_VERSION = "2025-11-25"; // ChatGPT MCP protocol version
 
 // Validation schemas
 const SearchPlacesSchema = z.object({
@@ -130,10 +130,11 @@ function formatYelpResponse(businesses, region, locationName, query) {
   };
 }
 
-// Tool definitions
+// Tool definitions with ChatGPT-required fields and annotations
 const TOOLS = [
   {
     name: "search_places",
+    title: "Search Places", // Required by ChatGPT
     description:
       "Search for restaurants, cafés, bars, and activities around a given location. Returns a list of places with their details and coordinates for map display.",
     inputSchema: {
@@ -154,6 +155,13 @@ const TOOLS = [
         },
       },
       required: ["location", "query"],
+      additionalProperties: false,
+    },
+    // ChatGPT required tool annotations
+    annotations: {
+      readOnlyHint: true,      // Only retrieves data, doesn't modify anything
+      destructiveHint: false,  // No destructive actions
+      openWorldHint: false,    // Only queries Yelp API, bounded target
     },
   },
 ];
@@ -323,17 +331,18 @@ function createHttpServer() {
       req.on("end", async () => {
         try {
           const jsonRpcRequest = JSON.parse(body);
-          log.info("HTTP-MCP", `Received: ${jsonRpcRequest.method || "(notification)"}`);
+          log.info("HTTP-MCP", `Received: ${jsonRpcRequest.method || "(response)"} | id: ${jsonRpcRequest.id ?? "none"}`);
+          log.info("HTTP-MCP", `Full request: ${body.substring(0, 500)}`);
 
-          // Handle notifications (no response expected)
-          if (!jsonRpcRequest.id && jsonRpcRequest.method) {
+          // Handle notifications (no id field means it's a notification)
+          if (jsonRpcRequest.id === undefined && jsonRpcRequest.method) {
             if (jsonRpcRequest.method === "notifications/initialized") {
               log.info("HTTP-MCP", "Client initialized notification received");
               res.writeHead(202);
               res.end();
               return;
             }
-            // Other notifications
+            // Handle other notifications
             log.info("HTTP-MCP", `Notification: ${jsonRpcRequest.method}`);
             res.writeHead(202);
             res.end();
@@ -383,8 +392,10 @@ function createHttpServer() {
             };
           }
 
+          const responseStr = JSON.stringify(response);
+          log.info("HTTP-MCP", `Response: ${responseStr.substring(0, 500)}`);
           res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(response));
+          res.end(responseStr);
           log.info("HTTP-MCP", `Response sent for: ${jsonRpcRequest.method}`);
         } catch (error) {
           log.error("HTTP-MCP", `Error: ${error.message}`);
