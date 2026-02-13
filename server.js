@@ -163,8 +163,67 @@ const TOOLS = [
       destructiveHint: false,  // No destructive actions
       openWorldHint: false,    // Only queries Yelp API, bounded target
     },
+    // UI resource reference for ChatGPT widget rendering
+    _meta: {
+      ui: {
+        resourceUri: "ui://athena-places/map-widget",
+      },
+    },
   },
 ];
+
+// Resource definitions for MCP Apps UI
+const RESOURCES = [
+  {
+    uri: "ui://athena-places/map-widget",
+    name: "Places Map Widget",
+    description: "Interactive map displaying search results with place details",
+    mimeType: "text/html;profile=mcp-app",
+  },
+];
+
+/**
+ * Handle resources/list MCP request.
+ * Returns the list of available UI resources.
+ *
+ * @returns {Promise<{resources: Array}>} List of available resources
+ */
+async function handleListResources() {
+  log.info("MCP", "Received: resources/list");
+  return { resources: RESOURCES };
+}
+
+/**
+ * Handle resources/read MCP request.
+ * Returns the content of a specific resource.
+ *
+ * @param {string} uri - Resource URI to read
+ * @returns {Promise<Object>} Resource content
+ */
+async function handleReadResource(uri) {
+  log.info("MCP", `Received: resources/read - ${uri}`);
+
+  if (uri === "ui://athena-places/map-widget") {
+    const widgetPath = path.join(__dirname, "public", "map-widget.html");
+    try {
+      const content = fs.readFileSync(widgetPath, "utf-8");
+      return {
+        contents: [
+          {
+            uri: uri,
+            mimeType: "text/html;profile=mcp-app",
+            text: content,
+          },
+        ],
+      };
+    } catch (error) {
+      log.error("MCP", `Failed to read widget: ${error.message}`);
+      throw new Error(`Resource not found: ${uri}`);
+    }
+  }
+
+  throw new Error(`Unknown resource: ${uri}`);
+}
 
 /**
  * Handle the initialize MCP request.
@@ -181,6 +240,10 @@ async function handleInitialize(params) {
     protocolVersion: MCP_PROTOCOL_VERSION,
     capabilities: {
       tools: {
+        listChanged: false,
+      },
+      resources: {
+        subscribe: false,
         listChanged: false,
       },
     },
@@ -235,9 +298,12 @@ async function handleCallTool(name, args) {
             text: JSON.stringify(result, null, 2),
           },
         ],
-        structuredContent: {
-          type: "iframe",
-          uri: `/map-widget.html?data=${encodeURIComponent(JSON.stringify(result))}`,
+        // MCP Apps structured content with resource URI
+        structuredContent: result,
+        _meta: {
+          ui: {
+            resourceUri: "ui://athena-places/map-widget",
+          },
         },
       };
     } catch (error) {
@@ -373,6 +439,31 @@ function createHttpServer() {
               id: jsonRpcRequest.id,
               result,
             };
+          } else if (jsonRpcRequest.method === "resources/list") {
+            const result = await handleListResources();
+            response = {
+              jsonrpc: "2.0",
+              id: jsonRpcRequest.id,
+              result,
+            };
+          } else if (jsonRpcRequest.method === "resources/read") {
+            try {
+              const result = await handleReadResource(jsonRpcRequest.params.uri);
+              response = {
+                jsonrpc: "2.0",
+                id: jsonRpcRequest.id,
+                result,
+              };
+            } catch (error) {
+              response = {
+                jsonrpc: "2.0",
+                id: jsonRpcRequest.id,
+                error: {
+                  code: -32602,
+                  message: error.message,
+                },
+              };
+            }
           } else if (jsonRpcRequest.method === "ping") {
             // Ping method for health checks
             response = {
