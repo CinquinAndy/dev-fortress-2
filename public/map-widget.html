@@ -552,27 +552,143 @@
       return null;
     }
 
-    // Listen for postMessage from parent (MCP Apps bridge)
+    // MCP Apps UI Bridge - JSON-RPC over postMessage
+    let requestId = 0;
+
+    function sendToHost(method, params = {}) {
+      const message = {
+        jsonrpc: '2.0',
+        method: method,
+        params: params
+      };
+      console.info('[MCP-UI] Sending to host:', method);
+      window.parent.postMessage(message, '*');
+    }
+
+    function sendRequest(method, params = {}) {
+      const id = ++requestId;
+      const message = {
+        jsonrpc: '2.0',
+        id: id,
+        method: method,
+        params: params
+      };
+      console.info('[MCP-UI] Request:', method, id);
+      window.parent.postMessage(message, '*');
+      return id;
+    }
+
+    // Listen for postMessage from parent (MCP Apps UI bridge)
     window.addEventListener('message', (event) => {
-      if (event.data && event.data.type === 'places-data') {
-        renderMap(event.data.payload);
+      const message = event.data;
+
+      // Log all incoming messages for debugging
+      console.info('[MCP-UI] Received message:', message);
+
+      // Handle JSON-RPC 2.0 messages from MCP Apps bridge
+      if (message && message.jsonrpc === '2.0') {
+        console.info('[MCP-UI] JSON-RPC method:', message.method);
+
+        // Handle ui/initialize from host
+        if (message.method === 'ui/initialize') {
+          console.info('[MCP-UI] Initialize received, params:', message.params);
+          // Send initialized notification back
+          sendToHost('ui/notifications/initialized');
+
+          // Check if there's initial data in the params
+          if (message.params?.structuredContent) {
+            renderMap(message.params.structuredContent);
+          }
+        }
+
+        // Handle tool result notification from ChatGPT
+        if (message.method === 'ui/notifications/tool-result') {
+          console.info('[MCP-UI] Tool result received');
+          const data = message.params?.structuredContent;
+          if (data) {
+            console.info('[MCP-UI] Rendering map with data');
+            renderMap(data);
+          }
+        }
+
+        // Handle tool input notification (preview)
+        if (message.method === 'ui/notifications/tool-input') {
+          console.info('[MCP-UI] Tool input:', message.params);
+          const data = message.params?.arguments;
+          if (data) {
+            // Show loading state for input preview
+            document.getElementById('loading').textContent = `Searching for ${data.query || 'places'} in ${data.location || 'location'}...`;
+            document.getElementById('loading').style.display = 'block';
+          }
+        }
+
+        return;
       }
-    });
+
+      // Legacy format support
+      if (message && message.type === 'places-data') {
+        renderMap(message.payload);
+      }
+    }, { passive: true });
+
+    // Signal to host that we're ready
+    function initBridge() {
+      console.info('[MCP-UI] Widget loaded, signaling ready');
+      sendToHost('ui/notifications/initialized');
+    }
 
     // Initialize on page load
     document.addEventListener('DOMContentLoaded', () => {
-      const urlData = getDataFromUrl();
+      console.info('[MCP-UI] DOM loaded');
+      console.info('[MCP-UI] window.openai:', window.openai);
+      console.info('[MCP-UI] window.openai?.toolOutput:', window.openai?.toolOutput);
+      console.info('[MCP-UI] window.openai?.toolInput:', window.openai?.toolInput);
 
+      // Method 1: Check for ChatGPT's window.openai API
+      if (window.openai && window.openai.toolOutput) {
+        console.info('[MCP-UI] Found window.openai.toolOutput');
+        const data = window.openai.toolOutput;
+        if (data && data.center) {
+          renderMap(data);
+          return;
+        }
+      }
+
+      // Method 2: Check for URL data (direct access / testing)
+      const urlData = getDataFromUrl();
       if (urlData) {
+        console.info('[MCP-UI] Found URL data, rendering');
         renderMap(urlData);
-      } else {
-        // No demo data - just wait for real data or show error after timeout
-        setTimeout(() => {
-          if (!map) {
+        return;
+      }
+
+      // Method 3: Initialize MCP Apps bridge and wait for messages
+      initBridge();
+
+      // Retry checking window.openai after a short delay (it might load async)
+      setTimeout(() => {
+        if (!map && window.openai && window.openai.toolOutput) {
+          console.info('[MCP-UI] Delayed: Found window.openai.toolOutput');
+          const data = window.openai.toolOutput;
+          if (data && data.center) {
+            renderMap(data);
+            return;
+          }
+        }
+      }, 500);
+
+      // Show error after timeout if no data received
+      setTimeout(() => {
+        if (!map) {
+          console.info('[MCP-UI] Timeout - no data received');
+          // Last attempt to get data
+          if (window.openai && window.openai.toolOutput) {
+            renderMap(window.openai.toolOutput);
+          } else {
             showError('No places data received. Try searching for a location.');
           }
-        }, 5000);
-      }
+        }
+      }, 5000);
     });
 
     // Expose renderMap for external calls

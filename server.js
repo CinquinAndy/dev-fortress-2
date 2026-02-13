@@ -166,7 +166,7 @@ const TOOLS = [
     // UI resource reference for ChatGPT widget rendering
     _meta: {
       ui: {
-        resourceUri: "ui://athena-places/map-widget",
+        resourceUri: "ui://widget/map-widget.html",
       },
     },
   },
@@ -175,7 +175,7 @@ const TOOLS = [
 // Resource definitions for MCP Apps UI
 const RESOURCES = [
   {
-    uri: "ui://athena-places/map-widget",
+    uri: "ui://widget/map-widget.html",
     name: "Places Map Widget",
     description: "Interactive map displaying search results with place details",
     mimeType: "text/html;profile=mcp-app",
@@ -203,7 +203,7 @@ async function handleListResources() {
 async function handleReadResource(uri) {
   log.info("MCP", `Received: resources/read - ${uri}`);
 
-  if (uri === "ui://athena-places/map-widget") {
+  if (uri === "ui://widget/map-widget.html") {
     const widgetPath = path.join(__dirname, "public", "map-widget.html");
     try {
       const content = fs.readFileSync(widgetPath, "utf-8");
@@ -302,7 +302,7 @@ async function handleCallTool(name, args) {
         structuredContent: result,
         _meta: {
           ui: {
-            resourceUri: "ui://athena-places/map-widget",
+            resourceUri: "ui://widget/map-widget.html",
           },
         },
       };
