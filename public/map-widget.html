@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Places Map</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f8fafc;
+    }
+
+    #map {
+      width: 100%;
+      height: 100vh;
+    }
+
+    .header {
+      position: absolute;
+      top: 16px;
+      left: 60px;
+      right: 60px;
+      z-index: 1000;
+      background: white;
+      padding: 16px 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      backdrop-filter: blur(10px);
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header h1::before {
+      content: "📍";
+    }
+
+    .header .count {
+      font-size: 14px;
+      font-weight: 500;
+      color: #64748b;
+      background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+      padding: 6px 16px;
+      border-radius: 20px;
+    }
+
+    .powered-by {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1000;
+      background: white;
+      padding: 8px 16px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      font-size: 12px;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .powered-by img {
+      height: 16px;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      padding: 0;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+      overflow: hidden;
+    }
+
+    .leaflet-popup-content {
+      margin: 0;
+      min-width: 280px;
+      max-width: 320px;
+    }
+
+    .leaflet-popup-tip {
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    }
+
+    .place-popup {
+      padding: 0;
+    }
+
+    .place-popup .image-container {
+      width: 100%;
+      height: 140px;
+      background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .place-popup .image-container img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .place-popup .image-container .no-image {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      font-size: 48px;
+      opacity: 0.5;
+    }
+
+    .place-popup .price-badge {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(0,0,0,0.7);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .place-popup .content {
+      padding: 16px;
+    }
+
+    .place-popup h3 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 6px;
+      line-height: 1.3;
+    }
+
+    .place-popup .meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .place-popup .rating {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #f59e0b;
+    }
+
+    .place-popup .rating .stars {
+      letter-spacing: -2px;
+    }
+
+    .place-popup .reviews {
+      font-size: 13px;
+      color: #64748b;
+    }
+
+    .place-popup .category {
+      font-size: 12px;
+      color: #64748b;
+      background: #f1f5f9;
+      padding: 4px 10px;
+      border-radius: 6px;
+      display: inline-block;
+      margin-bottom: 10px;
+    }
+
+    .place-popup .address {
+      font-size: 13px;
+      color: #475569;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+
+    .place-popup .actions {
+      display: flex;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .place-popup .actions a {
+      flex: 1;
+      text-align: center;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: all 0.2s ease;
+    }
+
+    .place-popup .actions .yelp-btn {
+      background: #d32323;
+      color: white;
+    }
+
+    .place-popup .actions .yelp-btn:hover {
+      background: #af1d1d;
+    }
+
+    .place-popup .actions .phone-btn {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    .place-popup .actions .phone-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .place-popup .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+
+    .place-popup .status.open {
+      color: #16a34a;
+    }
+
+    .place-popup .status.closed {
+      color: #dc2626;
+    }
+
+    .place-popup .status::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .center-marker {
+      background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+      border: 3px solid white;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.5);
+    }
+
+    .loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 1000;
+      background: white;
+      padding: 24px 48px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      font-size: 15px;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .loading::before {
+      content: "";
+      width: 20px;
+      height: 20px;
+      border: 2px solid #e2e8f0;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 1000;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 24px 48px;
+      border-radius: 12px;
+      font-size: 15px;
+      color: #b91c1c;
+      text-align: center;
+    }
+
+    /* Custom marker styles */
+    .custom-marker {
+      background: white;
+      border: 2px solid #d32323;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 12px;
+      color: #d32323;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <div id="loading" class="loading">Finding places...</div>
+  <div id="error" class="error" style="display: none;"></div>
+  <div id="header" class="header" style="display: none;">
+    <h1 id="title"></h1>
+    <span id="count" class="count"></span>
+  </div>
+  <div id="map"></div>
+  <div class="powered-by">
+    Powered by <strong>Yelp</strong> & <strong>OpenStreetMap</strong>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin=""></script>
+
+  <script>
+    let map = null;
+    let markers = [];
+
+    // Initialize map
+    function initMap(center, zoom = 14) {
+      if (map) {
+        map.remove();
+      }
+
+      map = L.map('map').setView([center.lat, center.lng], zoom);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(map);
+
+      // Add center marker
+      const centerIcon = L.divIcon({
+        className: 'center-marker-wrapper',
+        html: '<div class="center-marker"></div>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+
+      L.marker([center.lat, center.lng], { icon: centerIcon })
+        .addTo(map)
+        .bindPopup('<strong>Search center</strong>');
+
+      return map;
+    }
+
+    // Generate star rating HTML
+    function getStarsHtml(rating) {
+      const fullStars = Math.floor(rating);
+      const halfStar = rating % 1 >= 0.5;
+      let stars = '';
+
+      for (let i = 0; i < fullStars; i++) {
+        stars += '★';
+      }
+      if (halfStar) {
+        stars += '½';
+      }
+
+      return stars;
+    }
+
+    // Create popup content
+    function createPopupContent(place) {
+      let html = `<div class="place-popup">`;
+
+      // Image section
+      html += `<div class="image-container">`;
+      if (place.image) {
+        html += `<img src="${escapeHtml(place.image)}" alt="${escapeHtml(place.name)}" loading="lazy">`;
+      } else {
+        html += `<div class="no-image">🍽️</div>`;
+      }
+      if (place.price) {
+        html += `<span class="price-badge">${escapeHtml(place.price)}</span>`;
+      }
+      html += `</div>`;
+
+      // Content section
+      html += `<div class="content">`;
+      html += `<h3>${escapeHtml(place.name)}</h3>`;
+
+      // Meta info (rating + reviews)
+      if (place.rating) {
+        html += `<div class="meta">`;
+        html += `<span class="rating"><span class="stars">${getStarsHtml(place.rating)}</span> ${place.rating}</span>`;
+        if (place.reviewCount) {
+          html += `<span class="reviews">(${place.reviewCount.toLocaleString()} reviews)</span>`;
+        }
+        html += `</div>`;
+      }
+
+      // Status (open/closed)
+      if (typeof place.isClosed === 'boolean') {
+        const statusClass = place.isClosed ? 'closed' : 'open';
+        const statusText = place.isClosed ? 'Closed' : 'Open';
+        html += `<div class="status ${statusClass}">${statusText}</div>`;
+      }
+
+      // Category
+      html += `<span class="category">${escapeHtml(place.category)}</span>`;
+
+      // Address
+      html += `<div class="address">${escapeHtml(place.address)}</div>`;
+
+      // Action buttons
+      html += `<div class="actions">`;
+      if (place.url) {
+        html += `<a href="${escapeHtml(place.url)}" target="_blank" rel="noopener noreferrer" class="yelp-btn">View on Yelp</a>`;
+      }
+      if (place.phone) {
+        html += `<a href="tel:${escapeHtml(place.phone)}" class="phone-btn">📞 Call</a>`;
+      }
+      html += `</div>`;
+
+      html += `</div></div>`;
+      return html;
+    }
+
+    // Escape HTML to prevent XSS
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Create custom numbered marker
+    function createNumberedIcon(index) {
+      return L.divIcon({
+        className: 'custom-marker-wrapper',
+        html: `<div class="custom-marker">${index + 1}</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+        popupAnchor: [0, -16]
+      });
+    }
+
+    // Add markers for places
+    function addPlaceMarkers(places) {
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+
+      const bounds = [];
+
+      places.forEach((place, index) => {
+        if (!place.lat || !place.lng) return;
+
+        const icon = createNumberedIcon(index);
+        const marker = L.marker([place.lat, place.lng], { icon })
+          .addTo(map)
+          .bindPopup(createPopupContent(place), {
+            maxWidth: 320,
+            minWidth: 280
+          });
+
+        markers.push(marker);
+        bounds.push([place.lat, place.lng]);
+      });
+
+      // Fit map to show all markers
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [80, 80] });
+      }
+    }
+
+    // Render the map with data
+    function renderMap(data) {
+      document.getElementById('loading').style.display = 'none';
+
+      if (!data || !data.center) {
+        showError('Invalid data received');
+        return;
+      }
+
+      // Initialize map centered on search location
+      initMap(data.center);
+
+      // Update header
+      const header = document.getElementById('header');
+      const title = document.getElementById('title');
+      const count = document.getElementById('count');
+
+      title.textContent = `${data.query} near ${data.locationName}`;
+      count.textContent = `${data.count} place${data.count > 1 ? 's' : ''} found`;
+      header.style.display = 'flex';
+
+      // Add place markers
+      if (data.places && data.places.length > 0) {
+        addPlaceMarkers(data.places);
+      }
+    }
+
+    // Show error message
+    function showError(message) {
+      document.getElementById('loading').style.display = 'none';
+      const errorEl = document.getElementById('error');
+      errorEl.textContent = message;
+      errorEl.style.display = 'block';
+    }
+
+    // Get data from URL parameters
+    function getDataFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const dataParam = params.get('data');
+
+      if (dataParam) {
+        try {
+          return JSON.parse(decodeURIComponent(dataParam));
+        } catch (e) {
+          console.error('Failed to parse data from URL:', e);
+          return null;
+        }
+      }
+      return null;
+    }
+
+    // Listen for postMessage from parent (MCP Apps bridge)
+    window.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'places-data') {
+        renderMap(event.data.payload);
+      }
+    });
+
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', () => {
+      const urlData = getDataFromUrl();
+
+      if (urlData) {
+        renderMap(urlData);
+      } else {
+        // No demo data - just wait for real data or show error after timeout
+        setTimeout(() => {
+          if (!map) {
+            showError('No places data received. Try searching for a location.');
+          }
+        }, 5000);
+      }
+    });
+
+    // Expose renderMap for external calls
+    window.renderPlacesMap = renderMap;
+  </script>
+</body>
+</html>

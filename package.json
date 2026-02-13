@@ -1,0 +1,28 @@
+{
+  "name": "athena-places-agent",
+  "version": "1.0.0",
+  "description": "MCP server for searching restaurants, cafés and activities with map rendering",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "dotenv": "^16.4.5",
+    "zod": "^3.23.8"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "places",
+    "yelp",
+    "map",
+    "chatgpt",
+    "leaflet"
+  ],
+  "license": "MIT"
+}
